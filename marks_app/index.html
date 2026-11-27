@@ -1,0 +1,565 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Marks Register — Live</title>
+<style>
+  :root{
+    --bg:#f1f5f9; --panel:#ffffff; --ink:#0f172a; --muted:#64748b;
+    --line:#e2e8f0; --accent:#4f46e5; --accent-soft:#eef2ff;
+    --green:#16a34a; --amber:#d97706; --red:#dc2626;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+    background:var(--bg); color:var(--ink); font-size:14px;
+  }
+  header{
+    position:sticky; top:0; z-index:30;
+    background:#111827; color:#fff;
+    display:flex; align-items:center; gap:14px; flex-wrap:wrap;
+    padding:10px 16px; box-shadow:0 2px 8px rgba(0,0,0,.25);
+  }
+  header .title{font-weight:700; font-size:16px; display:flex; align-items:center; gap:8px}
+  .live{
+    display:inline-flex; align-items:center; gap:6px;
+    background:rgba(22,163,74,.15); color:#4ade80;
+    border:1px solid rgba(74,222,128,.4);
+    font-size:11px; font-weight:700; letter-spacing:.06em;
+    padding:3px 8px; border-radius:999px;
+  }
+  .live .dot{width:8px;height:8px;border-radius:50%;background:#4ade80;animation:pulse 1.4s infinite}
+  .live.off{background:rgba(220,38,38,.15); color:#f87171; border-color:rgba(248,113,113,.4)}
+  .live.off .dot{background:#f87171; animation:none}
+  @keyframes pulse{0%{opacity:1}50%{opacity:.35}100%{opacity:1}}
+  .spacer{flex:1}
+  .online{display:flex; align-items:center; gap:6px; flex-wrap:wrap}
+  .chip{
+    background:#1f2937; border:1px solid #374151; color:#d1d5db;
+    font-size:12px; padding:3px 9px; border-radius:999px;
+  }
+  .chip.me{background:#312e81; border-color:#6366f1; color:#c7d2fe}
+  .namebox{display:flex; align-items:center; gap:6px; font-size:12px; color:#9ca3af}
+  .namebox input{
+    background:#1f2937; border:1px solid #374151; color:#fff;
+    border-radius:8px; padding:6px 10px; width:150px; font-size:13px; outline:none;
+  }
+  .namebox input:focus{border-color:#6366f1}
+  button.btn{
+    background:#4f46e5; border:none; color:#fff; font-weight:600;
+    padding:7px 14px; border-radius:8px; cursor:pointer; font-size:13px;
+  }
+  button.btn:hover{background:#4338ca}
+  button.btn.ghost{background:#1f2937; border:1px solid #374151}
+  button.btn.ghost:hover{background:#374151}
+
+  nav.tabs{
+    display:flex; gap:6px; padding:10px 16px 0; overflow-x:auto;
+    background:var(--panel); border-bottom:1px solid var(--line);
+    position:sticky; top:49px; z-index:20;
+  }
+  nav.tabs button{
+    border:1px solid var(--line); background:#f8fafc; color:var(--muted);
+    font-weight:700; font-size:13px; padding:8px 14px; border-radius:8px 8px 0 0;
+    cursor:pointer; white-space:nowrap;
+  }
+  nav.tabs button.active{
+    background:var(--accent); border-color:var(--accent); color:#fff;
+  }
+  .toolbar{
+    display:flex; align-items:center; gap:10px; flex-wrap:wrap;
+    padding:12px 16px;
+  }
+  .toolbar input.search{
+    border:1px solid var(--line); border-radius:8px; padding:8px 12px;
+    width:240px; font-size:14px; outline:none; background:#fff;
+  }
+  .toolbar input.search:focus{border-color:var(--accent)}
+  .pill{
+    background:#fff; border:1px solid var(--line); border-radius:999px;
+    padding:6px 12px; font-size:12px; color:var(--muted); font-weight:600;
+  }
+  .pill b{color:var(--ink)}
+  .pill.warn b{color:var(--red)}
+  .hint{font-size:12px; color:var(--muted)}
+
+  .tablewrap{
+    margin:0 16px 24px; background:#fff; border:1px solid var(--line);
+    border-radius:12px; overflow:auto; max-height:calc(100vh - 210px);
+    box-shadow:0 1px 3px rgba(15,23,42,.06);
+  }
+  table{border-collapse:separate; border-spacing:0; width:100%; min-width:1150px}
+  thead th{
+    position:sticky; top:0; z-index:10;
+    background:#1e293b; color:#cbd5e1; font-size:11px; font-weight:700;
+    letter-spacing:.04em; text-align:center; padding:9px 6px;
+    border-bottom:2px solid #0f172a; white-space:nowrap;
+  }
+  thead th.namecol{left:0; z-index:12; text-align:left; padding-left:12px}
+  thead th.snocol{left:44px; z-index:12}
+  tbody td{
+    padding:5px 6px; border-bottom:1px solid var(--line);
+    text-align:center; background:#fff; white-space:nowrap;
+  }
+  tbody tr:nth-child(even) td{background:#f8fafc}
+  tbody tr:hover td{background:#eef2ff}
+  td.namecol{
+    position:sticky; left:44px; z-index:5; text-align:left;
+    font-weight:600; padding-left:12px; min-width:170px; max-width:230px;
+    overflow:hidden; text-overflow:ellipsis;
+  }
+  td.snocol{position:sticky; left:0; z-index:5; width:44px; color:var(--muted); font-size:12px}
+  tbody tr:nth-child(even) td.namecol, tbody tr:nth-child(even) td.snocol{background:#f8fafc}
+  tbody tr:hover td.namecol, tbody tr:hover td.snocol{background:#eef2ff}
+  td.num{width:62px}
+  input.mark{
+    width:56px; text-align:center; border:1px solid transparent;
+    background:transparent; border-radius:6px; padding:6px 2px;
+    font-size:14px; font-weight:600; color:var(--ink); outline:none;
+  }
+  input.mark:hover{border-color:#cbd5e1; background:#fff}
+  input.mark:focus{border-color:var(--accent); background:#fff; box-shadow:0 0 0 3px rgba(79,70,229,.15)}
+  input.mark.saving{opacity:.45}
+  input.mark.err{border-color:var(--red); background:#fef2f2}
+  input.mark.absent{color:var(--amber); font-style:italic}
+  input.mark.remote{animation:flash 1.6s ease-out}
+  @keyframes flash{0%{background:#bbf7d0; box-shadow:0 0 0 4px rgba(34,197,94,.35)}100%{background:transparent; box-shadow:none}}
+  td.tot, td.pct{font-weight:700; font-variant-numeric:tabular-nums}
+  td.pct .p{color:var(--muted); font-weight:500; font-size:11px; margin-left:3px}
+  .badge{
+    display:inline-block; min-width:22px; padding:2px 6px; border-radius:999px;
+    font-size:12px; font-weight:700;
+  }
+  .badge.g{background:#dcfce7; color:#15803d}
+  .badge.r{background:#fee2e2; color:#b91c1c}
+  .badge.n{background:#f1f5f9; color:#94a3b8}
+  .badge.a{background:#fef3c7; color:#b45309}
+
+  #toasts{position:fixed; right:16px; bottom:16px; z-index:50; display:flex; flex-direction:column; gap:8px}
+  .toast{
+    background:#111827; color:#fff; padding:10px 14px; border-radius:10px;
+    font-size:13px; box-shadow:0 6px 20px rgba(0,0,0,.3);
+    animation:slidein .2s ease-out; max-width:340px;
+  }
+  .toast.err{background:#991b1b}
+  @keyframes slidein{from{transform:translateY(8px); opacity:0}to{transform:none; opacity:1}}
+  @media (max-width:760px){
+    header{padding:8px 10px}
+    .namebox input{width:110px}
+    .toolbar input.search{width:150px}
+    .tablewrap{margin:0 8px 16px}
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="title">📚 Marks Register <span style="font-weight:400;opacity:.7">— Live</span></div>
+  <span class="live" id="live"><span class="dot"></span><span id="liveTxt">LIVE</span></span>
+  <div class="online" id="online"><span class="chip">connecting…</span></div>
+  <div class="spacer"></div>
+  <div class="namebox">Your name
+    <input id="myName" maxlength="40" placeholder="e.g. Teacher">
+  </div>
+  <button class="btn ghost" id="exportBtn" title="Download this class as CSV">⬇ Export CSV</button>
+</header>
+
+<nav class="tabs" id="tabs"></nav>
+
+<div class="toolbar">
+  <input class="search" id="search" placeholder="Search student name or roll…">
+  <span class="pill">Students <b id="stStrength">–</b></span>
+  <span class="pill">Class avg % <b id="stAvg">–</b></span>
+  <span class="pill">Pass <b id="stPass">–</b></span>
+  <span class="pill warn">Fail <b id="stFail">–</b></span>
+  <span class="pill">Absent entries <b id="stAbs">–</b></span>
+  <span class="hint">Edits save automatically and appear on everyone's screen instantly.</span>
+</div>
+
+<div class="tablewrap" id="tablewrap">
+  <table id="grid">
+    <thead>
+      <tr>
+        <th class="snocol">#</th>
+        <th class="namecol">STUDENT NAME</th>
+        <th>ROLL</th>
+        <th>ENG</th><th>TAM</th><th>MATH</th><th>SCI</th><th>SCI-II</th>
+        <th>SOC</th><th>CCT</th><th>LSR<br><span style="font-weight:400">/30</span></th>
+        <th>TOTAL</th><th>%</th><th>FAIL</th><th>ABS</th>
+      </tr>
+    </thead>
+    <tbody id="rows"></tbody>
+  </table>
+</div>
+
+<div id="toasts"></div>
+
+<script>
+'use strict';
+const SUBJECTS = ['ENG','TAM','MATH','SCI','SCI-II','SOC','CCT','LSR'];
+const MAXV = {ENG:100,TAM:100,MATH:100,SCI:100,'SCI-II':100,SOC:100,CCT:100,LSR:30};
+
+let state = {classes:[], students:[], marks:{}};
+let confirmed = {};          // sid -> {subj: value}  (last known server value)
+let currentClass = '';
+let ws = null;
+let wsEverOpened = false;
+let needResync = false;
+let debounce = {};           // "sid:subj" -> timeout id
+let myName = localStorage.getItem('mk_name') || '';
+const CID = Math.random().toString(36).slice(2) + Date.now().toString(36);
+
+const $ = id => document.getElementById(id);
+
+function toast(msg, isErr){
+  const d = document.createElement('div');
+  d.className = 'toast' + (isErr ? ' err' : '');
+  d.textContent = msg;
+  $('toasts').appendChild(d);
+  setTimeout(() => d.remove(), isErr ? 5000 : 2600);
+}
+
+function esc(s){
+  return String(s).replace(/[&<>"']/g, c => (
+    {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
+function num(v){
+  if (v == null || v === '') return null;
+  if (String(v).toUpperCase() === 'AB') return null;
+  const f = parseFloat(v);
+  return isNaN(f) ? null : f;
+}
+function isAbs(v){ return v != null && String(v).toUpperCase() === 'AB'; }
+
+/* ---------- computed row stats ---------- */
+function rowStats(sid){
+  const m = confirmed[sid] || {};
+  let tot = 0, fails = 0, abs = 0, subjects = 0;
+  for (const s of SUBJECTS){
+    const v = m[s];
+    if (s === 'LSR'){
+      const n = num(v); if (n != null) tot += n;
+      continue;
+    }
+    subjects++;
+    if (isAbs(v)) abs++;
+    else {
+      const n = num(v);
+      if (n != null){ tot += n; if (n < 50) fails++; }
+    }
+  }
+  const pct = tot / 700 * 100;
+  return {tot, fails, abs, pct};
+}
+
+function paintRowStats(tr){
+  const sid = tr.dataset.sid;
+  const st = rowStats(sid);
+  tr.querySelector('td.tot').textContent = st.tot.toFixed(2).replace(/\.00$/,'');
+  tr.querySelector('td.pct').innerHTML =
+    esc(st.pct.toFixed(2)) + '<span class="p">%</span>';
+  tr.querySelector('td.f').innerHTML =
+    '<span class="badge ' + (st.fails ? 'r' : 'n') + '">' + st.fails + '</span>';
+  tr.querySelector('td.a').innerHTML =
+    '<span class="badge ' + (st.abs ? 'a' : 'n') + '">' + st.abs + '</span>';
+}
+
+function paintStatsBar(){
+  const trs = [...$('rows').querySelectorAll('tr')].filter(t => t.style.display !== 'none');
+  let pass = 0, fail = 0, pctSum = 0, n = 0;
+  for (const tr of trs){
+    const st = rowStats(tr.dataset.sid);
+    const anyMark = Object.keys(confirmed[tr.dataset.sid] || {}).length > 0;
+    if (!anyMark) continue;
+    n++; pctSum += st.pct;
+    if (st.fails > 0) fail++; else pass++;
+  }
+  $('stStrength').textContent = trs.length;
+  $('stAvg').textContent = n ? (pctSum / n).toFixed(1) + '%' : '–';
+  $('stPass').textContent = pass;
+  $('stFail').textContent = fail;
+  $('stAbs').textContent = trs.reduce((a,tr) => a + rowStats(tr.dataset.sid).abs, 0);
+}
+
+/* ---------- rendering ---------- */
+function renderTabs(){
+  const nav = $('tabs');
+  nav.innerHTML = '';
+  for (const c of state.classes){
+    const b = document.createElement('button');
+    b.textContent = c;
+    b.className = c === currentClass ? 'active' : '';
+    b.onclick = () => { currentClass = c; location.hash = c; renderTabs(); renderRows(); };
+    nav.appendChild(b);
+  }
+}
+
+function inputFor(sid, subj){
+  const inp = document.createElement('input');
+  inp.className = 'mark';
+  inp.type = 'text';
+  inp.inputMode = 'decimal';
+  inp.dataset.sid = sid;
+  inp.dataset.subj = subj;
+  const v = (confirmed[sid] || {})[subj] || '';
+  inp.value = v;
+  if (v === 'AB') inp.classList.add('absent');
+  inp.title = subj + ' (0–' + MAXV[subj] + (subj==='LSR'?'':', or AB') + ')';
+  inp.addEventListener('input', () => onInput(inp));
+  inp.addEventListener('blur', () => flush(inp));
+  inp.addEventListener('keydown', e => onKey(e, inp));
+  return inp;
+}
+
+function renderRows(){
+  const body = $('rows');
+  body.innerHTML = '';
+  const q = $('search').value.trim().toLowerCase();
+  const list = state.students.filter(s =>
+    s.class === currentClass &&
+    (!q || s.name.toLowerCase().includes(q) || (s.roll||'').toLowerCase().includes(q)));
+  for (const s of list){
+    const tr = document.createElement('tr');
+    tr.dataset.sid = s.id;
+    const tdSno = document.createElement('td'); tdSno.className = 'snocol';
+    tdSno.textContent = s.sno;
+    const tdName = document.createElement('td'); tdName.className = 'namecol';
+    tdName.textContent = s.name; tdName.title = s.name;
+    const tdRoll = document.createElement('td');
+    tdRoll.style.width = '70px'; tdRoll.style.color = '#64748b'; tdRoll.style.fontSize = '12px';
+    tdRoll.textContent = s.roll || '–';
+    tr.append(tdSno, tdName, tdRoll);
+    for (const subj of SUBJECTS){
+      const td = document.createElement('td'); td.className = 'num';
+      td.appendChild(inputFor(s.id, subj));
+      tr.appendChild(td);
+    }
+    const tdTot = document.createElement('td'); tdTot.className = 'tot';
+    const tdPct = document.createElement('td'); tdPct.className = 'pct';
+    const tdF = document.createElement('td'); tdF.className = 'f';
+    const tdA = document.createElement('td'); tdA.className = 'a';
+    tr.append(tdTot, tdPct, tdF, tdA);
+    body.appendChild(tr);
+    paintRowStats(tr);
+  }
+  paintStatsBar();
+}
+
+/* ---------- saving ---------- */
+function onInput(inp){
+  inp.classList.remove('err');
+  const key = inp.dataset.sid + ':' + inp.dataset.subj;
+  clearTimeout(debounce[key]);
+  debounce[key] = setTimeout(() => flush(inp), 450);
+}
+
+async function flush(inp){
+  const sid = +inp.dataset.sid, subj = inp.dataset.subj;
+  const key = sid + ':' + subj;
+  clearTimeout(debounce[key]);
+  const raw = inp.value.trim();
+  const prev = (confirmed[sid] || {})[subj] || '';
+  if (raw === prev) return;
+
+  // client-side validation
+  let norm = raw;
+  if (raw !== ''){
+    if (raw.toUpperCase() === 'AB' || raw.toUpperCase() === 'ABSENT') norm = 'AB';
+    else {
+      const f = parseFloat(raw);
+      if (isNaN(f) || f < 0 || f > MAXV[subj]){
+        inp.classList.add('err');
+        toast((subj === 'LSR' ? 'LSR' : subj) + ': enter 0–' + MAXV[subj] + ' or AB', true);
+        return;
+      }
+      norm = (f === Math.round(f)) ? String(Math.round(f)) : String(f);
+    }
+  }
+  inp.classList.add('saving');
+  try {
+    const r = await fetch('/api/mark', {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({student_id:sid, subject:subj, value:norm,
+                            by:myName || 'Guest', client_id:CID})
+    });
+    const j = await r.json();
+    if (!r.ok || j.error) throw new Error(j.error || 'save failed');
+    confirmed[sid] = confirmed[sid] || {};
+    confirmed[sid][subj] = j.value;
+    inp.value = j.value;
+    inp.classList.toggle('absent', j.value === 'AB');
+    paintRowStats(inp.closest('tr'));
+    paintStatsBar();
+  } catch(e){
+    inp.classList.add('err');
+    toast('Could not save ' + subj + ': ' + e.message, true);
+  } finally {
+    inp.classList.remove('saving');
+  }
+}
+
+function onKey(e, inp){
+  if (e.key === 'Enter'){
+    e.preventDefault();
+    flush(inp);
+    const tr = inp.closest('tr');
+    const next = tr.nextElementSibling;
+    if (next){
+      const n = next.querySelector('input[data-subj="' + inp.dataset.subj + '"]');
+      if (n){ n.focus(); n.select(); }
+    }
+    return;
+  }
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp'){
+    e.preventDefault();
+    const tr = inp.closest('tr');
+    const sibling = e.key === 'ArrowDown' ? tr.nextElementSibling : tr.previousElementSibling;
+    if (sibling){
+      const n = sibling.querySelector('input[data-subj="' + inp.dataset.subj + '"]');
+      if (n){ n.focus(); n.select(); }
+    }
+    return;
+  }
+  if (e.key === 'Escape'){ inp.value = (confirmed[inp.dataset.sid]||{})[inp.dataset.subj] || ''; inp.blur(); }
+}
+
+/* ---------- remote updates ---------- */
+function applyRemote(m){
+  if (m.cid && m.cid === CID) return;   // our own echo; flush() already applied it
+  const sid = String(m.student_id);
+  confirmed[sid] = confirmed[sid] || {};
+  confirmed[sid][m.subject] = m.value;
+  const tr = $('rows').querySelector('tr[data-sid="' + sid + '"]');
+  if (!tr) { paintStatsBar(); return; }
+  const inp = tr.querySelector('input[data-subj="' + m.subject + '"]');
+  if (inp && document.activeElement !== inp){
+    inp.value = m.value;
+    inp.classList.toggle('absent', m.value === 'AB');
+    inp.classList.remove('err');
+    inp.classList.add('remote');
+    setTimeout(() => inp.classList.remove('remote'), 1700);
+  }
+  paintRowStats(tr);
+  paintStatsBar();
+}
+
+/* ---------- presence ---------- */
+function renderPresence(users, count){
+  const box = $('online');
+  box.innerHTML = '';
+  const label = document.createElement('span');
+  label.className = 'chip';
+  label.textContent = (count || 0) + ' online';
+  box.appendChild(label);
+  for (const u of (users || [])){
+    const c = document.createElement('span');
+    c.className = 'chip' + (u === myName && myName ? ' me' : '');
+    c.textContent = u || 'Guest';
+    box.appendChild(c);
+  }
+}
+
+/* ---------- websocket ---------- */
+function setLive(on){
+  $('live').classList.toggle('off', !on);
+  $('liveTxt').textContent = on ? 'LIVE' : 'RECONNECTING…';
+}
+
+function connectWS(){
+  const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
+  ws = new WebSocket(proto + '//' + location.host + '/ws');
+  ws.onopen = () => {
+    setLive(true); wsEverOpened = true;
+    if (myName) ws.send(JSON.stringify({type:'hello', name:myName}));
+    if (needResync){ needResync = false; fetchState(); }
+  };
+  ws.onmessage = ev => {
+    let m; try { m = JSON.parse(ev.data); } catch(e){ return; }
+    if (m.type === 'mark') applyRemote(m);
+    else if (m.type === 'presence') renderPresence(m.users, m.count);
+  };
+  ws.onclose = () => {
+    setLive(false);
+    if (wsEverOpened) needResync = true;
+    setTimeout(connectWS, 1500);
+  };
+  ws.onerror = () => { try { ws.close(); } catch(e){} };
+}
+
+/* ---------- state load ---------- */
+async function fetchState(){
+  try {
+    const r = await fetch('/api/state', {cache:'no-store'});
+    const s = await r.json();
+    const first = state.students.length === 0;
+    state = s;
+    // rebuild confirmed
+    confirmed = {};
+    for (const sid in s.marks){
+      confirmed[sid] = {};
+      for (const subj in s.marks[sid]) confirmed[sid][subj] = s.marks[sid][subj].v;
+    }
+    if (!currentClass || !state.classes.includes(currentClass)){
+      const hash = location.hash.replace('#','').toUpperCase();
+      currentClass = state.classes.includes(hash) ? hash : state.classes[0];
+    }
+    renderTabs();
+    renderRows();
+  } catch(e){
+    toast('Failed to load data: ' + e.message, true);
+  }
+}
+
+/* ---------- export ---------- */
+function exportCSV(){
+  const rows = [['S.NO','ROLL','NAME',...SUBJECTS,'TOTAL','PERCENT','FAIL','ABS']];
+  const trs = [...$('rows').querySelectorAll('tr')].filter(t => t.style.display !== 'none');
+  for (const tr of trs){
+    const sid = tr.dataset.sid;
+    const st = state.students.find(s => String(s.id) === sid) || {};
+    const m = confirmed[sid] || {};
+    const r = [st.sno||'', st.roll||'', st.name||''];
+    for (const subj of SUBJECTS) r.push(m[subj] ?? '');
+    const stats = rowStats(sid);
+    r.push(stats.tot.toFixed(2), stats.pct.toFixed(2), stats.fails, stats.abs);
+    rows.push(r);
+  }
+  const csv = rows.map(r => r.map(c => {
+    const s = String(c);
+    return /[",\n]/.test(s) ? '"' + s.replace(/"/g,'""') + '"' : s;
+  }).join(',')).join('\n');
+  const blob = new Blob(['\ufeff' + csv], {type:'text/csv;charset=utf-8'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'marks_' + currentClass + '.csv';
+  a.click();
+  URL.revokeObjectURL(a.href);
+}
+
+/* ---------- wiring ---------- */
+$('search').addEventListener('input', renderRows);
+$('exportBtn').addEventListener('click', exportCSV);
+$('myName').value = myName;
+$('myName').addEventListener('change', () => {
+  myName = $('myName').value.trim();
+  localStorage.setItem('mk_name', myName);
+  if (ws && ws.readyState === 1) ws.send(JSON.stringify({type:'hello', name:myName}));
+  toast(myName ? 'Saved as ' + myName : 'Name cleared');
+});
+window.addEventListener('hashchange', () => {
+  const h = location.hash.replace('#','').toUpperCase();
+  if (h && h !== currentClass && state.classes.includes(h)){
+    currentClass = h; renderTabs(); renderRows();
+  }
+});
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden && needResync) { needResync = false; fetchState(); }
+});
+
+fetchState().then(connectWS);
+</script>
+</body>
+</html>
